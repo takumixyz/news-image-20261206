@@ -1,17 +1,17 @@
-# render.py — v6: "The World in One Day — Sunday 6 December 2026".
+# render.py — v7: "The World in One Day — Sunday 6 December 2026".
 # One-page infographic in the winners' formula: masthead + counts, numbers
 # strip, 3 large + 12 small pictured stories (flat vector drawings in code),
 # every pictured panel with a corner data chip, world map with numbered
 # pins, ALSO ON list, DATE CHECK box, confidence legend. No photos, no 3D
 # renders. Deterministic: no network, no random, no timestamps.
-# Run: python3 render_v6.py  ->  entry_v6.png (1024x1024).
+# Run: python3 render_v7.py  ->  entry_v7.png (1024x1024).
 import math
 import os
 import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
-from v6_data import (LEADS, SMALLS, ALSO, NUMBERS, TIMELINE, DATE_CHECK,
+from v7_data import (LEADS, SMALLS, ALSO, NUMBERS, TIMELINE, DATE_CHECK,
                      LEGEND, PINS)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -381,12 +381,13 @@ def pic_ballot(d, x, y, w, h):
         d.ellipse([bx + bw + 8 + i * 16, by + bh - 16 - i * 4,
                    bx + bw + 20 + i * 16, by + bh - 4 - i * 4], fill=col)
     # names inside the bars; the vote numbers live in the body text below
-    bars = [("Barrow", 110759, NAVY2, (255, 255, 255)),
-            ("Darboe", 55547, (150, 150, 150), INK)]
+    # v7: 10:00 GMT count — Barrow 164,694 (49.9%), Darboe 92,204
+    bars = [("Barrow", 164694, NAVY2, (255, 255, 255)),
+            ("Darboe", 92204, (150, 150, 150), INK)]
     bx2 = x + w * 0.52
     for i, (lab, v, col, tcol) in enumerate(bars):
         yy = y + 4 + i * 15
-        bl = (w * 0.40) * v / 110759
+        bl = (w * 0.40) * v / 164694
         d.rectangle([bx2, yy, bx2 + bl, yy + 11], fill=col)
         f = font(SANS_B, 8)
         d.text((bx2 + 3, yy + 2), lab, font=f, fill=tcol)
@@ -492,12 +493,300 @@ def pic_mi6(d, x, y, w, h):
     d.text((bx, y + h - 11), "KILLED", font=f3, fill=MUTED)
 
 
+def pic_drones(d, x, y, w, h):
+    """Night sky over Ukraine: Russian drones and air-defence bursts."""
+    d.rectangle([x, y, x + w, y + h], fill=(14, 20, 42))
+    for sx, sy in ((0.12, 0.15), (0.35, 0.08), (0.62, 0.18), (0.85, 0.10),
+                   (0.22, 0.30), (0.55, 0.32), (0.78, 0.28)):
+        d.ellipse([x + w * sx, y + h * sy, x + w * sx + 2, y + h * sy + 2],
+                  fill=(220, 220, 220))
+
+    def drone(dx, dy, s):
+        d.ellipse([dx - 3 * s, dy - 2 * s, dx + 3 * s, dy + 2 * s],
+                  fill=(180, 180, 190))
+        for ox, oy in ((-5, -4), (5, -4), (-5, 4), (5, 4)):
+            d.line([dx + ox * s - 3, dy + oy * s, dx + ox * s + 3,
+                    dy + oy * s], fill=(140, 140, 150), width=1)
+
+    drone(x + w * 0.25, y + h * 0.35, 1.6)
+    drone(x + w * 0.60, y + h * 0.22, 1.4)
+    drone(x + w * 0.80, y + h * 0.45, 1.2)
+    # air-defence bursts
+    for bx, by, r in ((0.42, 0.55, 12), (0.72, 0.62, 9)):
+        cx, cy = x + w * bx, y + h * by
+        for ang in range(0, 360, 45):
+            a = math.radians(ang)
+            d.line([cx, cy, cx + r * math.cos(a), cy + r * math.sin(a)],
+                   fill=(240, 140, 30), width=2)
+        d.ellipse([cx - 4, cy - 4, cx + 4, cy + 4], fill=(255, 210, 90))
+    # rooftops below
+    d.rectangle([x, y + h * 0.82, x + w, y + h], fill=(8, 12, 26))
+    for fx, fw, fh in ((0.05, 0.16, 0.14), (0.30, 0.12, 0.10),
+                       (0.55, 0.18, 0.16), (0.80, 0.14, 0.12)):
+        d.rectangle([x + w * fx, y + h * (0.82 - fh), x + w * (fx + fw),
+                     y + h * 0.82], fill=(30, 38, 60))
+        d.rectangle([x + w * fx + 3, y + h * (0.82 - fh) + 3,
+                     x + w * fx + 7, y + h * (0.82 - fh) + 7],
+                    fill=(255, 210, 110))
+
+
+def pic_search(d, x, y, w, h):
+    """Ocean search for MH370: plane silhouette, search ship, sonar arcs."""
+    d.rectangle([x, y, x + w, y + h * 0.55], fill=(150, 195, 230))
+    d.rectangle([x, y + h * 0.55, x + w, y + h], fill=(28, 80, 130))
+    for i in range(3):
+        d.arc([x + w * (0.08 + i * 0.3), y + h * 0.62,
+               x + w * (0.28 + i * 0.3), y + h * 0.88],
+              180, 360, fill=(200, 225, 240), width=2)
+    # plane silhouette
+    px, py = x + w * 0.55, y + h * 0.20
+    d.polygon([(px, py), (px + 66, py + 6), (px + 84, py + 12),
+               (px + 66, py + 18), (px, py + 22)], fill=(60, 66, 76))
+    d.polygon([(px + 30, py - 12), (px + 46, py + 4), (px + 36, py + 8)],
+              fill=(60, 66, 76))
+    d.polygon([(px + 46, py + 22), (px + 60, py + 30), (px + 48, py + 26)],
+              fill=(60, 66, 76))
+    # search ship with sonar arcs
+    sx, sy = x + w * 0.30, y + h * 0.62
+    d.polygon([(sx - 26, sy), (sx + 26, sy), (sx + 18, sy + 12),
+               (sx - 18, sy + 12)], fill=(210, 210, 210))
+    d.rectangle([sx - 4, sy - 14, sx + 4, sy], fill=(180, 60, 40))
+    d.line([sx - 8, sy - 14, sx + 8, sy - 14], fill=(180, 60, 40), width=2)
+    for r in (18, 28, 38):
+        d.arc([sx - r, sy + 12 - r, sx + r, sy + 12 + r], 0, 180,
+              fill=(140, 200, 240), width=2)
+    d.ellipse([sx - 3, sy + 10, sx + 3, sy + 16], fill=(255, 220, 90))
+
+
+def pic_quake(d, x, y, w, h):
+    """Seismograph trace: M5.6 East Java."""
+    d.rectangle([x, y, x + w, y + h], fill=(255, 255, 255))
+    _axes(d, x, y, w, h)
+    mid = y + h / 2
+    pts = [(0.0, 0.0), (0.08, 0.05), (0.16, -0.04), (0.24, 0.10),
+           (0.30, -0.35), (0.36, 0.42), (0.42, -0.30), (0.48, 0.15),
+           (0.54, -0.08), (0.62, 0.05), (0.70, -0.03), (0.80, 0.02),
+           (0.90, 0.0), (1.0, 0.0)]
+    px = [(x + 16 + fx * (w - 24), mid + fy * (h - 22)) for fx, fy in pts]
+    d.line(px, fill=RED, width=2, joint="curve")
+    f = font(SANS_B, 12)
+    d.text((x + w - 52, y + 3), "M5.6", font=f, fill=RED)
+    f2 = font(SANS, 8)
+    d.text((x + 18, y + h - 24), "06:03 UTC", font=f2, fill=MUTED)
+
+
+def pic_race(d, x, y, w, h):
+    """Formula 2 car on track with chequered flag."""
+    d.rectangle([x, y, x + w, y + h], fill=(70, 90, 110))
+    d.rectangle([x, y + h * 0.62, x + w, y + h], fill=(90, 90, 95))
+    d.rectangle([x, y + h * 0.62, x + w, y + h * 0.66],
+                fill=(240, 240, 240))
+    for i in range(6):
+        d.rectangle([x + i * w / 6, y + h * 0.66, x + (i + 1) * w / 6,
+                     y + h * 0.70], fill=(255, 255, 255) if i % 2 == 0
+                    else (30, 30, 30))
+    cx, cy = x + w * 0.42, y + h * 0.48
+    d.polygon([(cx - 30, cy + 4), (cx + 34, cy + 4), (cx + 40, cy + 10),
+               (cx - 26, cy + 10)], fill=(200, 30, 40))
+    d.polygon([(cx - 8, cy - 8), (cx + 12, cy - 8), (cx + 16, cy + 4),
+               (cx - 4, cy + 4)], fill=(180, 20, 30))
+    d.ellipse([cx - 24, cy + 8, cx - 10, cy + 20], fill=(20, 20, 20))
+    d.ellipse([cx + 22, cy + 8, cx + 36, cy + 20], fill=(20, 20, 20))
+    d.ellipse([cx - 21, cy + 11, cx - 13, cy + 17], fill=(180, 180, 180))
+    d.ellipse([cx + 25, cy + 11, cx + 33, cy + 17], fill=(180, 180, 180))
+    # chequered flag top-right
+    fx, fy = x + w - 26, y + 4
+    for r in range(2):
+        for c in range(3):
+            d.rectangle([fx + c * 7, fy + r * 7, fx + (c + 1) * 7,
+                         fy + (r + 1) * 7],
+                        fill=(20, 20, 20) if (r + c) % 2 == 0
+                        else (255, 255, 255))
+    d.line([fx, fy + 14, fx, fy + 22], fill=(120, 90, 40), width=2)
+
+
+def pic_ufc(d, x, y, w, h):
+    """Octagon with two fighters."""
+    d.rectangle([x, y, x + w, y + h], fill=(40, 40, 46))
+    cx, cy = x + w / 2, y + h / 2 + 4
+    r = min(w, h) * 0.42
+    octagon = []
+    for i in range(8):
+        a = math.radians(22.5 + i * 45)
+        octagon.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    d.polygon(octagon, fill=(90, 90, 100), outline=(200, 200, 200))
+    d.ellipse([cx - r * 0.55, cy - r * 0.55, cx + r * 0.55, cy + r * 0.55],
+              outline=(160, 160, 170))
+
+    def fighter(fx, col):
+        d.ellipse([fx - 6, cy - 22, fx + 6, cy - 10], fill=col)
+        d.rectangle([fx - 5, cy - 10, fx + 5, cy + 6], fill=col)
+        d.line([fx - 4, cy + 6, fx - 7, cy + 20], fill=col, width=4)
+        d.line([fx + 4, cy + 6, fx + 7, cy + 20], fill=col, width=4)
+        d.line([fx - 5, cy - 6, fx - 14, cy + 2], fill=col, width=3)
+        d.line([fx + 5, cy - 6, fx + 14, cy + 2], fill=col, width=3)
+
+    fighter(cx - r * 0.35, (200, 60, 50))
+    fighter(cx + r * 0.35, (60, 110, 200))
+
+
+def pic_hockey(d, x, y, w, h):
+    """Ice rink, goal net, puck, stick."""
+    d.rectangle([x, y, x + w, y + h], fill=(190, 220, 240))
+    d.line([x, y + h * 0.55, x + w, y + h * 0.55], fill=(200, 60, 60),
+           width=2)
+    d.line([x + w * 0.5, y, x + w * 0.5, y + h], fill=(220, 220, 230),
+           width=2)
+    # goal net right
+    gx, gy = x + w * 0.72, y + h * 0.18
+    d.rectangle([gx, gy, gx + 26, gy + 22], outline=(40, 40, 40), width=2)
+    for i in range(1, 4):
+        d.line([gx + i * 6.5, gy, gx + i * 6.5, gy + 22],
+               fill=(120, 120, 130), width=1)
+        d.line([gx, gy + i * 5.5, gx + 26, gy + i * 5.5],
+               fill=(120, 120, 130), width=1)
+    # player + stick + puck
+    px, py = x + w * 0.30, y + h * 0.62
+    d.ellipse([px - 5, py - 22, px + 5, py - 12], fill=(20, 20, 20))
+    d.rectangle([px - 4, py - 12, px + 4, py + 4], fill=(200, 30, 40))
+    d.line([px - 3, py + 4, px - 6, py + 16], fill=(20, 20, 20), width=3)
+    d.line([px + 3, py + 4, px + 6, py + 16], fill=(20, 20, 20), width=3)
+    d.line([px + 4, py - 8, px + 22, py + 10], fill=(120, 90, 40), width=2)
+    d.ellipse([px + 20, py + 8, px + 28, py + 14], fill=(20, 20, 20))
+    f = font(SANS_B, 11)
+    d.text((x + 4, y + 3), "931", font=f, fill=RED)
+
+
+def pic_ball(d, x, y, w, h):
+    """Football on green, with group-draw slots."""
+    d.rectangle([x, y, x + w, y + h], fill=(60, 140, 70))
+    d.line([x, y + h * 0.55, x + w, y + h * 0.55], fill=(255, 255, 255),
+           width=2)
+    for i in range(4):
+        d.ellipse([x + w * (0.08 + i * 0.22), y + h * 0.78,
+                   x + w * (0.20 + i * 0.22), y + h * 0.90],
+                  outline=(255, 255, 255))
+    cx, cy = x + w * 0.55, y + h * 0.32
+    r = min(w, h) * 0.30
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(255, 255, 255),
+              outline=(40, 40, 40))
+    d.polygon([(cx, cy - 8), (cx + 8, cy - 2), (cx + 5, cy + 8),
+               (cx - 5, cy + 8), (cx - 8, cy - 2)], fill=(30, 30, 30))
+    for ang in (90, 210, 330):
+        a = math.radians(ang)
+        d.line([cx, cy, cx + r * 0.85 * math.cos(a),
+                cy + r * 0.85 * math.sin(a)], fill=(30, 30, 30), width=1)
+    f = font(SANS_B, 11)
+    d.text((x + 4, y + 3), "54", font=f, fill=(255, 255, 255))
+
+
+def pic_golf(d, x, y, w, h):
+    """Green, flagstick, ball at the hole."""
+    d.rectangle([x, y, x + w, y + h], fill=(70, 150, 80))
+    d.ellipse([x + w * 0.55, y + h * 0.55, x + w * 0.95, y + h * 0.85],
+              fill=(90, 175, 95))
+    d.ellipse([x + w * 0.05, y + h * 0.70, x + w * 0.45, y + h * 0.95],
+              fill=(90, 175, 95))
+    fx, fy = x + w * 0.72, y + h * 0.18
+    d.line([fx, fy, fx, fy + 26], fill=(240, 240, 240), width=2)
+    d.polygon([(fx, fy), (fx + 22, fy + 5), (fx, fy + 10)], fill=RED)
+    d.ellipse([fx - 7, fy + 26, fx + 7, fy + 32], fill=(30, 30, 30))
+    d.ellipse([fx - 16, fy + 30, fx - 9, fy + 36], fill=(255, 255, 255),
+              outline=(120, 120, 120))
+    # sand trap
+    d.ellipse([x + w * 0.10, y + h * 0.30, x + w * 0.38, y + h * 0.48],
+              fill=(235, 220, 170))
+
+
+def pic_shark(d, x, y, w, h):
+    """Wave, shark fin, surfboard."""
+    d.rectangle([x, y, x + w, y + h * 0.45], fill=(150, 195, 230))
+    d.rectangle([x, y + h * 0.45, x + w, y + h], fill=(28, 90, 150))
+    d.polygon([(x, y + h * 0.62), (x + w * 0.35, y + h * 0.38),
+               (x + w * 0.7, y + h * 0.62), (x + w, y + h * 0.50),
+               (x + w, y + h), (x, y + h)], fill=(40, 110, 170))
+    d.polygon([(x + w * 0.55, y + h * 0.52), (x + w * 0.62, y + h * 0.28),
+               (x + w * 0.70, y + h * 0.52)], fill=(70, 80, 90))
+    d.ellipse([x + w * 0.10, y + h * 0.68, x + w * 0.42, y + h * 0.76],
+              fill=(240, 120, 40))
+    d.line([x + w * 0.10, y + h * 0.72, x + w * 0.42, y + h * 0.72],
+           fill=(200, 90, 20), width=1)
+
+
+def pic_clock(d, x, y, w, h):
+    """Clock face at 9pm; overnight trading 9pm-4am."""
+    d.rectangle([x, y, x + w, y + h], fill=(255, 255, 255))
+    cx, cy = x + w * 0.38, y + h / 2 + 2
+    r = min(w, h) * 0.38
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(245, 245, 245),
+              outline=NAVY, width=2)
+    for i in range(12):
+        a = math.radians(i * 30)
+        d.line([cx + (r - 4) * math.sin(a), cy - (r - 4) * math.cos(a),
+                cx + r * math.sin(a), cy - r * math.cos(a)],
+               fill=INK, width=1)
+    d.line([cx, cy, cx - r * 0.55, cy], fill=INK, width=3)
+    d.line([cx, cy, cx, cy - r * 0.75], fill=INK, width=2)
+    d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=RED)
+    f = font(SANS_B, 10)
+    d.text((x + w * 0.68, y + 6), "9PM", font=f, fill=NAVY)
+    d.text((x + w * 0.68, y + 20), "\u2013", font=f, fill=NAVY)
+    d.text((x + w * 0.68, y + 32), "4AM", font=f, fill=NAVY)
+
+
+def pic_thermo46(d, x, y, w, h):
+    """Thermometer chart: South Australia hit 46C (scale 20-50C)."""
+    d.rectangle([x, y, x + w, y + h], fill=(255, 255, 255))
+    tx = x + w * 0.58  # tube centre
+    top, bot = y + 6, y + h - 12
+    d.rounded_rectangle([tx - 7, top, tx + 7, bot], radius=7,
+                        fill=(230, 230, 230), outline=(150, 150, 150))
+    # mercury to 46 on a 20-50 scale (86.7% up)
+    mtop = bot - 0.867 * (bot - top)
+    d.rounded_rectangle([tx - 4, mtop, tx + 4, bot - 2], radius=4,
+                        fill=RED)
+    d.ellipse([tx - 12, bot - 10, tx + 12, bot + 12], fill=RED,
+              outline=(150, 150, 150))
+    f = font(SANS, 8)
+    for temp, frac in ((50, 1.0), (40, 0.667), (30, 0.333)):
+        yy = bot - frac * (bot - top)
+        d.line([tx - 12, yy, tx - 7, yy], fill=INK, width=1)
+        if temp in (50, 30):
+            d.text((tx - 34, yy - 4), str(temp), font=f, fill=MUTED)
+    f2 = font(SANS_B, 12)
+    d.text((x + 24, y + 4), "46\u00b0C", font=f2, fill=RED)
+    f3 = font(SANS, 8)
+    d.text((x + 6, y + 22), "HEAT", font=f3, fill=MUTED)
+    d.text((x + 6, y + 32), "46\u00b0C", font=f3, fill=MUTED)
+
+
+def pic_btc(d, x, y, w, h):
+    """Bitcoin chart: $43,728 on Sunday, down 26.6% in a week."""
+    d.rectangle([x, y, x + w, y + h], fill=(255, 255, 255))
+    _axes(d, x, y, w, h)
+    pts = [(0.0, 0.18), (0.2, 0.30), (0.4, 0.28), (0.55, 0.45),
+           (0.7, 0.62), (0.85, 0.72), (1.0, 0.85)]
+    px = [(x + 16 + fx * (w - 24), y + 4 + fy * (h - 22)) for fx, fy in pts]
+    d.polygon(px + [(px[-1][0], y + h - 12), (px[0][0], y + h - 12)],
+              fill=(240, 200, 200))
+    d.line(px, fill=RED, width=3, joint="curve")
+    d.ellipse([x + w - 30, y + 4, x + w - 6, y + 28], fill=(240, 160, 40))
+    f = font(SANS_B, 13)
+    d.text((x + w - 22, y + 8), "B", font=f, fill=(255, 255, 255))
+    f2 = font(SANS_B, 11)
+    d.text((x + 18, y + h - 26), "\u221226.6%", font=f2, fill=RED)
+
+
 PICS = {"mine": pic_mine, "gaza": pic_gaza, "tunnel": pic_tunnel,
         "dam": pic_dam, "jet": pic_jet, "chart_btc": pic_chart_btc,
         "chart_papua": pic_chart_papua, "court": pic_court,
         "gauge": pic_gauge, "chart_jobs": pic_chart_jobs,
         "ballot": pic_ballot, "port": pic_port, "street": pic_street,
-        "thermo": pic_thermo, "chart_mi6": pic_mi6}
+        "thermo": pic_thermo, "chart_mi6": pic_mi6,
+        "drones": pic_drones, "search": pic_search, "quake": pic_quake,
+        "race": pic_race, "ufc": pic_ufc, "hockey": pic_hockey,
+        "ball": pic_ball, "golf": pic_golf, "shark": pic_shark,
+        "clock": pic_clock, "thermo46": pic_thermo46, "btc": pic_btc}
 
 # ---------------------------------------------------------------- world map
 # Simplified continent outlines (lon, lat). Stylised but recognisable:
@@ -621,13 +910,13 @@ def main():
     d.text((W / 2, 36), "SUNDAY 6 DECEMBER 2026", font=font(SERIF_B, 40),
            fill=(255, 255, 255), anchor="ma")
     d.rectangle([0, 84, W, 106], fill=RED)
-    ticker = ("REKO DIQ 8 KILLED  \u00b7  GAZA CHIEF CLAIMED  \u00b7  "
-              "TUNNEL FIRE 26 DEAD  \u00b7  PAPUA 62 KILLED  \u00b7  "
-              "BITCOIN BELOW $42,000")
+    ticker = ("GAZA CHIEF CLAIMED  \u00b7  127 DRONES DOWNED  \u00b7  "
+              "MH370 SEARCH RESUMES  \u00b7  BITCOIN $43,728  \u00b7  "
+              "SA HEAT 46\u00b0C")
     d.text((W / 2, 89), ticker, font=font(SANS_B, 13), fill=(255, 255, 255),
            anchor="ma")
     d.text((W / 2, 110),
-           "40 stories \u00b7 8 regions \u00b7 15 pictured \u00b7 "
+           "31 stories \u00b7 8 regions \u00b7 15 pictured \u00b7 "
            "all dated 6 Dec \u00b7 times UTC",
            font=font(SANS_B, 11), fill=INK, anchor="ma")
 
@@ -740,9 +1029,9 @@ def main():
            fill=GOLD)
     ty += 14
     regions = fit_text(
-        d, "MIDDLE EAST 10 \u00b7 EUROPE 9 \u00b7 N. AMERICA 7 \u00b7 "
-        "OCEANIA 5 \u00b7 AFRICA 2 \u00b7 S. ASIA 2 \u00b7 E. ASIA 2 \u00b7 "
-        "S. AMERICA 1 \u00b7 SPACE 2 = 40",
+        d, "MIDDLE EAST 6 \u00b7 EUROPE 4 \u00b7 E. ASIA 6 \u00b7 "
+        "AFRICA 1 \u00b7 OCEANIA 4 \u00b7 N. AMERICA 8 \u00b7 "
+        "S. ASIA 1 \u00b7 GLOBAL 1 = 31",
         font(SANS, 10), tx1 - tx0 - 20, 2, "regions")
     ty = text_block(d, tx0 + 10, ty, regions, font(SANS, 10),
                     (255, 255, 255), 12)
@@ -754,12 +1043,13 @@ def main():
 
     # ---- ALSO ON list ----
     ay0, ay1 = 826, 946
-    d.text((M, ay0 + 2), "ALSO ON SUNDAY 6 DECEMBER \u2014 16\u201340",
+    d.text((M, ay0 + 2), "ALSO ON SUNDAY 6 DECEMBER \u2014 16\u201331",
            font=font(SANS_B, 12), fill=NAVY)
     d.line([M, ay0 + 18, W - M, ay0 + 18], fill=RED, width=2)
     col_w = CW / 3
     for i, (n, text, src) in enumerate(ALSO):
-        col, row = divmod(i, 9)
+        # 6 rows per column: 16 items balance as 6/6/4 across the width
+        col, row = divmod(i, 6)
         x = M + col * col_w
         y = ay0 + 22 + row * 11
         line = f"{n}  {text} [{src}]"
@@ -789,10 +1079,10 @@ def main():
         ly += 12
 
     # ---- Footer ----
-    d.text((W / 2, 1013), "Pictures are drawings, not photos.",
+    d.text((W / 2, 1010), "Pictures are drawings, not photos.",
            font=font(SANS_B, 8), fill=MUTED, anchor="ma")
 
-    out = os.path.join(HERE, "entry_v6.png")
+    out = os.path.join(HERE, "entry_v7.png")
     img.save(out)
     size = os.path.getsize(out)
     print(f"saved {out} {img.size} {size} bytes")
