@@ -1,16 +1,17 @@
-# render.py — v5: "The World in One Day — Sunday 6 December 2026".
+# render.py — v6: "The World in One Day — Sunday 6 December 2026".
 # One-page infographic in the winners' formula: masthead + counts, numbers
-# strip, 3 large + 10 small pictured stories (flat vector drawings in code),
-# world map with numbered pins, ALSO ON list, DATE CHECK box, confidence
-# legend. No photos, no 3D renders. Deterministic: no network, no random,
-# no timestamps. Run: python3 render.py  ->  entry.png (1024x1024).
+# strip, 3 large + 12 small pictured stories (flat vector drawings in code),
+# every pictured panel with a corner data chip, world map with numbered
+# pins, ALSO ON list, DATE CHECK box, confidence legend. No photos, no 3D
+# renders. Deterministic: no network, no random, no timestamps.
+# Run: python3 render_v6.py  ->  entry_v6.png (1024x1024).
 import math
 import os
 import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
-from v5_data import (LEADS, SMALLS, ALSO, NUMBERS, TIMELINE, DATE_CHECK,
+from v6_data import (LEADS, SMALLS, ALSO, NUMBERS, TIMELINE, DATE_CHECK,
                      LEGEND, PINS)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -98,6 +99,20 @@ def chip(d, x, y, text, fill=RED):
     f = font(SANS_B, 10)
     d.rounded_rectangle([x, y, x + w, y + 16], radius=2, fill=fill)
     d.text((x + 5, y + 3), text, font=f, fill=(255, 255, 255))
+    return w
+
+
+def chip_small_w(d, text):
+    f = font(SANS_B, 8)
+    return int(d.textlength(text, font=f)) + 8
+
+
+def chip_small(d, x, y, text, fill=RED):
+    """Small corner data chip for the small pictured panels."""
+    w = chip_small_w(d, text)
+    f = font(SANS_B, 8)
+    d.rounded_rectangle([x, y, x + w, y + 13], radius=2, fill=fill)
+    d.text((x + 4, y + 3), text, font=f, fill=(255, 255, 255))
     return w
 
 
@@ -252,9 +267,10 @@ def pic_jet(d, x, y, w, h):
     d.line([px - 12, py, px, py + 16], fill=(60, 60, 60), width=1)
     d.line([px + 12, py, px, py + 16], fill=(60, 60, 60), width=1)
     d.rectangle([px - 3, py + 16, px + 3, py + 22], fill=(60, 60, 60))
-    d.rectangle([x + w * 0.62, y + h * 0.78, x + w * 0.86, y + h * 0.86],
+    # drone boat at bottom-left (v6: kept clear of the data chip, bottom-right)
+    d.rectangle([x + w * 0.06, y + h * 0.78, x + w * 0.30, y + h * 0.86],
                 fill=(230, 230, 230))
-    d.rectangle([x + w * 0.70, y + h * 0.70, x + w * 0.78, y + h * 0.78],
+    d.rectangle([x + w * 0.14, y + h * 0.70, x + w * 0.22, y + h * 0.78],
                 fill=(200, 60, 40))
 
 
@@ -288,11 +304,12 @@ def pic_chart_papua(d, x, y, w, h):
     for i, (lab, v, col) in enumerate(bars):
         bh = (h - 30) * v / 39
         bx = x + 22 + i * (bw + 6)
-        d.rectangle([bx, y + h - 14 - bh, bx + bw, y + h - 12], fill=col)
-        f = font(SANS_B, 11)
-        d.text((bx + 2, y + h - 14 - bh - 14), str(v), font=f, fill=INK)
-        f2 = font(SANS, 8)
-        d.text((bx, y + h - 11), lab, font=f2, fill=MUTED)
+        top = y + h - 14 - bh
+        d.rectangle([bx, top, bx + bw, y + h - 12], fill=col)
+        # value + label above the bar (v6: bottom labels would collide
+        # with the corner data chip)
+        f = font(SANS_B, 8)
+        d.text((bx + 1, top - 11), f"{v} {lab}", font=f, fill=INK)
     f3 = font(SANS_B, 10)
     d.text((x + w - 56, y + 2), "TOTAL 62+", font=f3, fill=RED)
 
@@ -342,13 +359,14 @@ def pic_chart_jobs(d, x, y, w, h):
     f = font(SANS_B, 9)
     f2 = font(SANS, 8)
     # horizontal bars: expected +86,000 (full green) vs actual -6,000 (short red)
-    d.text((x + 2, y + 3), "EXP", font=f, fill=(60, 110, 60))
-    d.rectangle([x + 30, y + 4, x + w - 46, y + 13], fill=(110, 160, 110))
-    d.text((x + w - 44, y + 3), "+86,000", font=f, fill=(60, 110, 60))
-    d.text((x + 2, y + 19), "ACT", font=f, fill=RED)
-    d.rectangle([x + 30, y + 20, x + 30 + 12, y + 29], fill=RED)
-    d.text((x + 46, y + 19), "\u22126,000", font=f, fill=RED)
-    d.text((x + w - 44, y + 19), "NOV", font=f2, fill=MUTED)
+    # rows start at y+22 so the number badge (top-left) does not cover EXP
+    d.text((x + 2, y + 22), "EXP", font=f, fill=(60, 110, 60))
+    d.rectangle([x + 30, y + 23, x + w - 46, y + 32], fill=(110, 160, 110))
+    d.text((x + w - 44, y + 22), "+86,000", font=f, fill=(60, 110, 60))
+    d.text((x + 2, y + 36), "ACT", font=f, fill=RED)
+    d.rectangle([x + 30, y + 37, x + 30 + 12, y + 46], fill=RED)
+    d.text((x + 46, y + 36), "\u22126,000", font=f, fill=RED)
+    # no NOV label: the corner data chip sits bottom-right there
 
 
 def pic_ballot(d, x, y, w, h):
@@ -423,11 +441,63 @@ def pic_street(d, x, y, w, h):
            fill=(80, 60, 40), width=3)
 
 
+def pic_thermo(d, x, y, w, h):
+    """Thermometer chart: heat tops 40C (scale 20-45C)."""
+    d.rectangle([x, y, x + w, y + h], fill=(255, 255, 255))
+    tx = x + w * 0.58  # tube centre
+    top, bot = y + 6, y + h - 12
+    d.rounded_rectangle([tx - 7, top, tx + 7, bot], radius=7,
+                        fill=(230, 230, 230), outline=(150, 150, 150))
+    # mercury to 40 on a 20-45 scale (80% up)
+    mtop = bot - 0.80 * (bot - top)
+    d.rounded_rectangle([tx - 4, mtop, tx + 4, bot - 2], radius=4,
+                        fill=RED)
+    d.ellipse([tx - 12, bot - 10, tx + 12, bot + 12], fill=RED,
+              outline=(150, 150, 150))
+    f = font(SANS, 8)
+    # ticks at 45/40/35/30, but only 45 and 30 labelled: the 8px labels
+    # are taller than the 6px tick spacing and would overlap each other
+    for temp, frac in ((45, 1.0), (40, 0.80), (35, 0.60), (30, 0.40)):
+        yy = bot - frac * (bot - top)
+        d.line([tx - 12, yy, tx - 7, yy], fill=INK, width=1)
+        if temp in (45, 30):
+            d.text((tx - 34, yy - 4), str(temp), font=f, fill=MUTED)
+    f2 = font(SANS_B, 12)
+    # "40C" starts at x+24 so the number badge (top-left) does not cover it
+    d.text((x + 24, y + 4), "40\u00b0C", font=f2, fill=RED)
+    f3 = font(SANS, 8)
+    d.text((x + 6, y + 22), "HEAT", font=f3, fill=MUTED)
+    d.text((x + 6, y + 32), "RECORD", font=f3, fill=MUTED)
+
+
+def pic_mi6(d, x, y, w, h):
+    """Single-bar chart: 600,000 Russian troops killed (MI6 estimate)."""
+    d.rectangle([x, y, x + w, y + h], fill=(255, 255, 255))
+    _axes(d, x, y, w, h)
+    # bar shifted right so the "600k" axis label clears the number badge
+    bx = x + 58
+    bw = 46
+    top = y + 16
+    d.rectangle([bx, top, bx + bw, y + h - 12], fill=NAVY2)
+    f = font(SANS_B, 11)
+    d.text((bx - 4, top - 13), "600,000+", font=f, fill=RED)
+    f2 = font(SANS, 8)
+    # only 600k/300k labelled: the "0" label would sit 10px below "300k"
+    # and overlap it at this height
+    for lab, frac in (("600k", 1.0), ("300k", 0.5)):
+        yy = y + h - 12 - frac * (h - 28)
+        d.text((x + 22, yy - 4), lab, font=f2, fill=MUTED)
+        d.line([x + 46, yy, x + 51, yy], fill=(150, 150, 150), width=1)
+    f3 = font(SANS, 8)
+    d.text((bx, y + h - 11), "KILLED", font=f3, fill=MUTED)
+
+
 PICS = {"mine": pic_mine, "gaza": pic_gaza, "tunnel": pic_tunnel,
         "dam": pic_dam, "jet": pic_jet, "chart_btc": pic_chart_btc,
         "chart_papua": pic_chart_papua, "court": pic_court,
         "gauge": pic_gauge, "chart_jobs": pic_chart_jobs,
-        "ballot": pic_ballot, "port": pic_port, "street": pic_street}
+        "ballot": pic_ballot, "port": pic_port, "street": pic_street,
+        "thermo": pic_thermo, "chart_mi6": pic_mi6}
 
 # ---------------------------------------------------------------- world map
 # Simplified continent outlines (lon, lat). Stylised but recognisable:
@@ -533,8 +603,8 @@ def draw_map(d, x, y, w, h):
 
 
 # ---------------------------------------------------------------- layout
-# Vertical budget (1024): masthead 0-122, numbers 122-174, leads 174-458,
-# small grid 458-668, map+timeline 668-830, ALSO ON 830-946,
+# Vertical budget (1024): masthead 0-122, numbers 122-170, leads 170-440,
+# small grid 440-680, map+timeline 680-826, ALSO ON 826-946,
 # DATE CHECK + legend 946-1012, footer 1012-1024.
 
 def main():
@@ -557,12 +627,12 @@ def main():
     d.text((W / 2, 89), ticker, font=font(SANS_B, 13), fill=(255, 255, 255),
            anchor="ma")
     d.text((W / 2, 110),
-           "37 stories \u00b7 8 regions \u00b7 13 pictured \u00b7 "
+           "40 stories \u00b7 8 regions \u00b7 15 pictured \u00b7 "
            "all dated 6 Dec \u00b7 times UTC",
            font=font(SANS_B, 11), fill=INK, anchor="ma")
 
     # ---- Numbers strip ----
-    y0, y1 = 122, 174
+    y0, y1 = 122, 170
     d.rectangle([M, y0, W - M, y1], fill=(255, 255, 255), outline=LINE)
     cell = CW / 6
     for i, (num, lab, story_n) in enumerate(NUMBERS):
@@ -577,14 +647,14 @@ def main():
                font=font(SANS_B, 8), fill=RED, anchor="ra")
 
     # ---- 3 large leads ----
-    ly0, ly1 = 174, 458
+    ly0, ly1 = 170, 440
     lw = (CW - 16) / 3
     for i, s in enumerate(LEADS):
         x0 = M + i * (lw + 8)
         x1 = x0 + lw
         d.rectangle([x0, ly0, x1, ly1], fill=(255, 255, 255), outline=INK,
                     width=2)
-        ph = 132
+        ph = 118
         PICS[s["pic"]](d, x0 + 2, ly0 + 2, lw - 4, ph)
         num_badge(d, x0 + 14, ly0 + 16, s["n"], r=11)
         chip(d, x1 - 8 - chip_w(d, s["chip"]), ly0 + ph - 22, s["chip"])
@@ -609,20 +679,22 @@ def main():
         badge(d, x1 - 8 - badge_w(d, s["badge"]), sy - 1, s["badge"])
         assert ty <= sy - 2, f"lead {s['n']} text runs into source line"
 
-    # ---- 10 small pictured stories, 2 rows x 5 ----
-    sy0, sy1 = 458, 668
-    sw = (CW - 4 * 6) / 5
+    # ---- 12 small pictured stories, 2 rows x 6 ----
+    sy0, sy1 = 440, 680
+    sw = (CW - 5 * 6) / 6
     sh = (sy1 - sy0 - 6) / 2
     for i, s in enumerate(SMALLS):
-        r, c = divmod(i, 5)
+        r, c = divmod(i, 6)
         x0 = M + c * (sw + 6)
         y0 = sy0 + r * (sh + 6)
         x1, y1 = x0 + sw, y0 + sh
         d.rectangle([x0, y0, x1, y1], fill=(255, 255, 255), outline=LINE,
                     width=1)
-        ph = 34
+        ph = 48
         PICS[s["pic"]](d, x0 + 1, y0 + 1, sw - 2, ph)
         num_badge(d, x0 + 11, y0 + 12, s["n"], r=8)
+        chip_small(d, x1 - 2 - chip_small_w(d, s["chip"]),
+                   y0 + ph - 14, s["chip"])
         tx = x0 + 5
         ty = y0 + ph + 2
         d.text((tx, ty), s["kicker"], font=font(SANS_B, 7), fill=RED)
@@ -639,58 +711,57 @@ def main():
         assert ty <= sy - 1, f"small {s['n']} text runs into source line"
 
     # ---- Map + UTC timeline ----
-    my0, my1 = 668, 830
+    my0, my1 = 680, 826
     mx0, mx1 = M, 470
     d.rectangle([mx0, my0, mx1, my1], fill=(255, 255, 255), outline=LINE,
                 width=1)
-    d.text((mx0 + 8, my0 + 4), "WHERE IT HAPPENED \u2014 13 PICTURED STORIES",
+    d.text((mx0 + 8, my0 + 4), "WHERE IT HAPPENED \u2014 15 PICTURED STORIES",
            font=font(SANS_B, 11), fill=NAVY)
     draw_map(d, mx0 + 8, my0 + 22, mx1 - mx0 - 16, my1 - my0 - 30)
     tx0, tx1 = 478, W - M
     d.rectangle([tx0, my0, tx1, my1], fill=NAVY, outline=LINE, width=1)
     d.text((tx0 + 10, my0 + 4), "THE DAY IN UTC", font=font(SANS_B, 11),
            fill=GOLD)
-    # timeline in 2 columns x 3 rows
+    # timeline in 2 columns x 4 rows (7 time points)
     ty = my0 + 22
     for i, (t, ev) in enumerate(TIMELINE):
-        col, row = divmod(i, 3)
+        col, row = divmod(i, 4)
         ex = tx0 + 10 + col * 268
-        ey = ty + row * 15
+        ey = ty + row * 14
         d.text((ex, ey), t, font=font(SANS_B, 11), fill=GOLD)
         ev_lines = fit_text(d, ev, font(SANS, 11), 268 - 52, 1,
                             f"timeline {t}")
         d.text((ex + 48, ey), ev_lines[0], font=font(SANS, 11),
                fill=(255, 255, 255))
-    ty += 3 * 15 + 6
+    ty += 4 * 14 + 6
     d.line([tx0 + 10, ty, tx1 - 10, ty], fill=(120, 140, 170), width=1)
     ty += 8
     d.text((tx0 + 10, ty), "STORIES BY REGION", font=font(SANS_B, 10),
            fill=GOLD)
     ty += 14
     regions = fit_text(
-        d, "MIDDLE EAST 10 \u00b7 EUROPE 7 \u00b7 N. AMERICA 7 \u00b7 "
-        "OCEANIA 4 \u00b7 AFRICA 2 \u00b7 S. ASIA 2 \u00b7 E. ASIA 2 \u00b7 "
-        "S. AMERICA 1 \u00b7 SPACE 2 = 37",
+        d, "MIDDLE EAST 10 \u00b7 EUROPE 9 \u00b7 N. AMERICA 7 \u00b7 "
+        "OCEANIA 5 \u00b7 AFRICA 2 \u00b7 S. ASIA 2 \u00b7 E. ASIA 2 \u00b7 "
+        "S. AMERICA 1 \u00b7 SPACE 2 = 40",
         font(SANS, 10), tx1 - tx0 - 20, 2, "regions")
     ty = text_block(d, tx0 + 10, ty, regions, font(SANS, 10),
                     (255, 255, 255), 12)
     ty += 4
-    foot = fit_text(d, "Pictured stories are numbered 1\u201313; the same "
-                    "numbers mark the map, the numbers strip and the list "
-                    "below.", font(SANS, 10), tx1 - tx0 - 20, 2,
-                  "map footnote")
+    foot = fit_text(d, "Pictured stories are numbered 1\u201315; the same "
+                    "numbers mark the map.", font(SANS, 10), tx1 - tx0 - 20,
+                  1, "map footnote")
     text_block(d, tx0 + 10, ty, foot, font(SANS, 10), (220, 228, 240), 12)
 
     # ---- ALSO ON list ----
-    ay0, ay1 = 830, 946
-    d.text((M, ay0 + 2), "ALSO ON SUNDAY 6 DECEMBER \u2014 14\u201337",
+    ay0, ay1 = 826, 946
+    d.text((M, ay0 + 2), "ALSO ON SUNDAY 6 DECEMBER \u2014 16\u201340",
            font=font(SANS_B, 12), fill=NAVY)
     d.line([M, ay0 + 18, W - M, ay0 + 18], fill=RED, width=2)
     col_w = CW / 3
     for i, (n, text, src) in enumerate(ALSO):
-        col, row = divmod(i, 8)
+        col, row = divmod(i, 9)
         x = M + col * col_w
-        y = ay0 + 24 + row * 11
+        y = ay0 + 22 + row * 11
         line = f"{n}  {text} [{src}]"
         w = d.textlength(line, font=font(SANS, 9))
         assert w <= col_w - 8, f"ALSO {n} too long: {line!r}"
@@ -721,7 +792,7 @@ def main():
     d.text((W / 2, 1013), "Pictures are drawings, not photos.",
            font=font(SANS_B, 8), fill=MUTED, anchor="ma")
 
-    out = os.path.join(HERE, "entry.png")
+    out = os.path.join(HERE, "entry_v6.png")
     img.save(out)
     size = os.path.getsize(out)
     print(f"saved {out} {img.size} {size} bytes")
