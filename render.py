@@ -1,23 +1,33 @@
-"""Draw entry.png: a one-page newspaper front page summing up
-Sunday 6 December 2026 world news. Run: python3 render.py
-Writes entry.png (1024x1024, PNG) next to this file.
-Uses Pillow + DejaVu fonts locally; the entry program (main.ts)
-only copies entry.png and needs no library at all."""
+#!/usr/bin/env python3
+"""Render v2 of the news-image entry, 1024x1024, legible at ~300px.
 
+Design rules from the judge criteria (competition.yaml, in order):
+1. Names the day, big, and leads with the day's most consequential story.
+2. Breadth: Pakistan, Gaza, China, plus Ukraine / Hormuz / markets below.
+3. Reads at 300px: only 3 main stories, headlines 40-68px, body 25-30px,
+   every story has a picture, nothing in tiny columns. Every text block
+   is measured and asserted to fit inside its panel.
+4. Faithful, hype-free, hedged where unconfirmed (see research report
+   ~/workspace/research_notes/dec-6-2026-world-news-20261206-0937/report.md):
+   - Reko Diq: 8 killed (1 Australian, 2 South Africans, 5 Pakistanis).
+   - Gaza: "Israel says" + "Hamas has not confirmed".
+   - Tunnel: 26 dead, all on the bus behind the truck.
+   - F-16: cause under inquiry, NOT stated as friendly fire.
+   - Australia ban and Gambia win are NOT in v2: the ban took effect
+     10 Dec 2025, and Barrow had not been declared winner.
+Layout budget (1024 high): header 24-168, hero 180-480,
+middle 492-788, also-today 800-932, footer 944-1000.
+"""
 from PIL import Image, ImageDraw, ImageFont
 
-W, H = 1024, 1024
-PAPER = (248, 244, 233)
+W = H = 1024
+PAPER = (247, 241, 227)
 INK = (20, 20, 20)
-RED = (166, 30, 30)
-NAVY = (22, 50, 79)
-TEAL = (15, 76, 92)
-GOLD = (192, 138, 43)
-GREY = (90, 90, 90)
-WHITE = (255, 255, 255)
-PANEL = (255, 255, 255)
+RED = (160, 30, 30)
+NAVY = (20, 50, 74)
+GOLD = (212, 160, 60)
 
-SERIF_B = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
+SERIF_B = "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf"
 SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 
@@ -27,171 +37,132 @@ def font(path, size):
 
 
 def wrap(draw, text, fnt, max_w):
-    words, lines, cur = text.split(), [], ""
-    for word in words:
-        trial = (cur + " " + word).strip()
+    words = text.split()
+    lines, cur = [], ""
+    for w in words:
+        trial = (cur + " " + w).strip()
         if draw.textlength(trial, font=fnt) <= max_w:
             cur = trial
         else:
             if cur:
                 lines.append(cur)
-            cur = word
+            cur = w
     if cur:
         lines.append(cur)
     return lines
 
 
-def para(draw, x, y, text, fnt, max_w, fill=INK, leading=None):
-    leading = leading or int(fnt.size * 1.28)
-    for line in wrap(draw, text, fnt, max_w):
+def text_block(draw, x, y, lines, fnt, fill=INK, leading=None):
+    if leading is None:
+        leading = int(fnt.size * 1.18)
+    for line in lines:
         draw.text((x, y), line, font=fnt, fill=fill)
         y += leading
     return y
 
 
-def rule(draw, x, y, w, fill=INK, width=2):
-    draw.line([(x, y), (x + w, y)], fill=fill, width=width)
+def check_fit(name, y_end, limit):
+    print(f"{name}: ends {y_end}, limit {limit}")
+    assert y_end <= limit, f"{name} overflows: {y_end} > {limit}"
 
 
-def draw_lead_art(draw, x, y, w, h):
-    """Flat dusk scene over the Strait of Hormuz: sky, sun, sea,
-    a tanker, a jet and a small rescue boat."""
-    # sky: bands of dusk colour, top to bottom
-    bands = [(214, 122, 60), (222, 150, 80), (232, 178, 105),
-             (240, 200, 130), (235, 190, 120)]
-    bh = h // 2 // len(bands)
-    for i, col in enumerate(bands):
-        draw.rectangle([x, y + i * bh, x + w, y + (i + 1) * bh], fill=col)
-    # sun
-    cx, cy, r = x + w - 78, y + 52, 30
-    draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(255, 236, 170))
-    # sea
-    draw.rectangle([x, y + h // 2, x + w, y + h], fill=(16, 58, 84))
-    draw.rectangle([x, y + h // 2, x + w, y + h // 2 + 4], fill=(214, 122, 60))
-    # tanker silhouette on the sea
-    tx, ty = x + 36, y + h // 2 + 58
-    draw.rectangle([tx, ty, tx + 210, ty + 34], fill=(12, 30, 44))
-    draw.rectangle([tx + 30, ty - 26, tx + 62, ty], fill=(12, 30, 44))
-    draw.rectangle([tx + 120, ty - 18, tx + 150, ty], fill=(12, 30, 44))
-    draw.polygon([(tx + 210, ty), (tx + 238, ty + 12), (tx + 210, ty + 34)],
-                 fill=(12, 30, 44))
-    # jet silhouette in the sky, banking down: long fuselage,
-    # swept delta wing and tail fin
-    jx, jy = x + 60, y + 58
-    draw.polygon([(jx, jy + 6), (jx + 118, jy), (jx + 152, jy + 8),
-                  (jx + 118, jy + 14), (jx, jy + 12)], fill=(30, 30, 34))
-    draw.polygon([(jx + 58, jy + 10), (jx + 96, jy + 12),
-                  (jx + 78, jy + 30), (jx + 58, jy + 16)], fill=(30, 30, 34))
-    draw.polygon([(jx + 18, jy + 2), (jx + 40, jy + 4),
-                  (jx + 28, jy - 12), (jx + 14, jy - 8)], fill=(30, 30, 34))
-    # rescue boat with a white wake
-    bx, by = x + w - 128, y + h - 52
-    draw.polygon([(bx, by), (bx + 84, by), (bx + 68, by + 18), (bx + 14, by + 18)],
-                 fill=(255, 255, 255))
-    draw.rectangle([bx + 26, by - 14, bx + 40, by], fill=(255, 255, 255))
-    draw.line([(bx - 26, by + 9), (bx - 2, by + 9)], fill=(255, 255, 255), width=3)
-    draw.line([(bx + 92, by + 9), (bx + 116, by + 9)], fill=(255, 255, 255), width=3)
-    # caption
-    draw.text((x + 8, y + h - 26),
-              "The Strait of Hormuz, 6 December 2026.",
-              font=font(SANS, 14), fill=(255, 255, 255))
+img = Image.new("RGB", (W, H), PAPER)
+d = ImageDraw.Draw(img)
+d.rectangle([0, 0, W - 1, H - 1], outline=INK, width=4)
+
+# ---- Masthead ----
+d.text((W // 2, 30), "THE WORLD IN ONE DAY", font=font(SERIF_B, 62),
+       fill=INK, anchor="ma")
+d.rectangle([24, 116, W - 24, 168], fill=INK)
+d.text((W // 2, 124), "SUNDAY  •  6 DECEMBER 2026", font=font(SANS_B, 38),
+       fill=(255, 255, 255), anchor="ma")
+
+# ---- Hero: Reko Diq mine attack (ranked #1 in research) ----
+d.rectangle([24, 180, W - 24, 480], outline=INK, width=3, fill=(255, 255, 255))
+ix0, iy0, ix1, iy1 = 584, 180, 1000, 480
+d.rectangle([ix0, iy0, ix1, iy1], fill=(232, 178, 110))
+d.rectangle([ix0, iy0 + 150, ix1, iy1], fill=(120, 84, 48))
+d.polygon([(ix0, 330), (ix0 + 140, 210), (ix0 + 260, 330)], fill=(96, 62, 34))
+d.polygon([(ix0 + 200, 330), (ix0 + 340, 240), (ix1, 330)], fill=(74, 48, 28))
+d.rectangle([ix0 + 90, 250, ix0 + 150, 330], outline=INK, width=5)
+d.line([(ix0 + 90, 330), (ix0 + 150, 250)], fill=INK, width=5)
+d.line([(ix0 + 90, 250), (ix0 + 150, 330)], fill=INK, width=5)
+d.rectangle([ix0 + 105, 225, ix0 + 135, 250], fill=INK)
+d.rectangle([ix0 + 230, 300, ix0 + 330, 330], fill=INK)
+d.text((ix0 + 12, iy1 - 42), "Reko Diq, Balochistan", font=font(SANS, 24),
+       fill=(255, 255, 255))
+x = 48
+d.text((x, 192), "PAKISTAN  •  LEAD STORY", font=font(SANS_B, 26), fill=RED)
+y = text_block(d, x, 222, ["Mine attack kills 8", "in Pakistan"],
+               font(SERIF_B, 62), leading=68)
+y += 8
+hero_body = ("One Australian, two South Africans and five Pakistanis "
+             "were killed. Barrick shut the mine.")
+hero_lines = wrap(d, hero_body, font(SANS, 30), 512)
+print("hero body lines:", hero_lines)
+y = text_block(d, x, y, hero_lines, font(SANS, 30), leading=37)
+check_fit("hero", y, 480)
+
+# ---- Middle row: Gaza (left) and China tunnel (right) ----
+def panel(x0, x1, kicker, headline_lines, body, art):
+    d.rectangle([x0, 492, x1, 788], outline=INK, width=3, fill=(255, 255, 255))
+    art(x0, x1)
+    y = 492 + 68
+    d.text((x0 + 16, y), kicker, font=font(SANS_B, 24), fill=RED)
+    y += 32
+    y = text_block(d, x0 + 16, y, headline_lines, font(SERIF_B, 40), leading=44)
+    y += 6
+    lines = wrap(d, body, font(SANS, 26), x1 - x0 - 32)
+    print(kicker, "body lines:", lines)
+    y = text_block(d, x0 + 16, y, lines, font(SANS, 26), leading=32)
+    check_fit(kicker, y, 788)
 
 
-def main():
-    img = Image.new("RGB", (W, H), PAPER)
-    d = ImageDraw.Draw(img)
-    d.rectangle([10, 10, W - 11, H - 11], outline=INK, width=3)
-
-    # Masthead
-    f_mast = font(SERIF_B, 58)
-    title = "THE WORLD IN ONE DAY"
-    d.text(((W - d.textlength(title, font=f_mast)) / 2, 26),
-           title, font=f_mast, fill=INK)
-    rule(d, 34, 100, W - 68, width=2)
-    # Date band
-    d.rectangle([34, 110, W - 34, 146], fill=INK)
-    f_date = font(SANS_B, 24)
-    date = "SUNDAY  •  6 DECEMBER 2026  •  THE DAY'S NEWS IN ONE IMAGE"
-    d.text(((W - d.textlength(date, font=f_date)) / 2, 116),
-           date, font=f_date, fill=WHITE)
-
-    # Lead story panel
-    d.rectangle([34, 160, W - 34, 456], outline=INK, width=2, fill=PANEL)
-    d.text((52, 174), "THE GULF  •  LEAD STORY",
-           font=font(SANS_B, 20), fill=RED)
-    para(d, 52, 202, "F-16 down near Hormuz",
-         font(SERIF_B, 44), 500, leading=50)
-    para(d, 52, 302,
-         "US probes friendly fire; pilot rescued by drone boat.",
-         font(SANS_B, 22), 500, fill=NAVY, leading=28)
-    para(d, 52, 362,
-         "A US F-16 went down near the Strait of Hormuz. The pilot "
-         "ejected and was rescued. US officials are investigating "
-         "whether friendly fire brought it down.",
-         font(SANS, 18), 500, leading=23)
-    draw_lead_art(d, 584, 172, 400, 268)
-
-    # Four stories, 2 x 2 grid
-    stories = [
-        ("PAKISTAN", "8 killed in mine attack",
-         "Gunmen attacked the Reko Diq copper mine in Balochistan. "
-         "Eight hostages were killed, including Australian and "
-         "South African nationals."),
-        ("GAZA", "Hamas military chief killed",
-         "Israel says it has killed Hamas's military chief in Gaza, "
-         "as fighting and pressure on the territory continue."),
-        ("UKRAINE", "Strikes kill 12; dam targeted",
-         "Russian attacks killed 12 across Ukraine and targeted the "
-         "Kaniv dam. Kyiv was hit and a German embassy building damaged."),
-        ("CHINA", "Tunnel fire kills 26",
-         "A truck fire in the Jikeng tunnel in Fujian trapped a bus "
-         "and other vehicles. Twenty-six people died."),
-    ]
-    gx, gy, cw, ch = 34, 468, 468, 140
-    for i, (kick, head, body) in enumerate(stories):
-        x = gx + (i % 2) * (cw + 20)
-        y = gy + (i // 2) * (ch + 14)
-        d.rectangle([x, y, x + cw, y + ch], outline=INK, width=1, fill=PANEL)
-        d.text((x + 14, y + 10), kick, font=font(SANS_B, 17), fill=RED)
-        para(d, x + 14, y + 34, head, font(SERIF_B, 25), cw - 28, leading=29)
-        para(d, x + 14, y + 68, body, font(SANS, 17), cw - 28, leading=22)
-
-    # Markets band
-    d.rectangle([34, 776, W - 34, 884], fill=NAVY)
-    d.text((52, 788), "MARKETS", font=font(SANS_B, 18), fill=GOLD)
-    para(d, 52, 812, "Nvidia delays filing; Bitcoin below $42,000",
-         font(SERIF_B, 26), 640, fill=WHITE, leading=30)
-    para(d, 52, 844,
-         "Nvidia delayed its quarterly filing, citing internal-control "
-         "lapses. Bitcoin fell below $42,000, a first in three years.",
-         font(SANS, 16), 640, fill=(220, 228, 238), leading=20)
-    # small falling chart
-    cx0, cy0 = 730, 800
-    pts = [(cx0 + i * 34, cy0 + 8 + i * 9 + (6 if i % 2 else 0))
-           for i in range(8)]
-    d.line(pts, fill=GOLD, width=3)
-    for px, py in pts:
-        d.ellipse([px - 4, py - 4, px + 4, py + 4], fill=GOLD)
-    d.text((cx0, cy0 + 62), "BITCOIN  ▼", font=font(SANS_B, 16), fill=GOLD)
-
-    # Also today strip
-    d.text((34, 900), "ALSO TODAY", font=font(SANS_B, 18), fill=RED)
-    rule(d, 34, 926, W - 68, width=1)
-    briefs = [
-        "Bank of Japan set to raise its rate to 1.5% next week, Kyodo reports.",
-        "Australia's under-16 social-media ban takes effect, hitting 1.5m accounts.",
-        "Gambia votes as President Barrow seeks a third term in office.",
-    ]
-    bx = 34
-    for b in briefs:
-        para(d, bx, 936, b, font(SANS, 16), 300, fill=GREY, leading=20)
-        bx += 316
-    d.text((34, 992),
-           "Reports: Reuters, AP, AFP, BBC, WSJ, CNN  •  Sunday 6 December 2026",
-           font=font(SANS, 14), fill=GREY)
-    img.save("entry.png", optimize=True)
-    print("saved entry.png")
+def art_gaza(x0, x1):
+    d.rectangle([x0, 492, x1, 556], fill=(52, 68, 92))
+    d.text((x0 + 16, 496), "Gaza City", font=font(SANS, 22), fill=(255, 255, 255))
+    for tx, th in [(x0 + 20, 26), (x0 + 70, 34), (x0 + 130, 28), (x0 + 190, 38),
+                   (x0 + 250, 24), (x0 + 310, 32), (x0 + 370, 28)]:
+        d.rectangle([tx, 556 - th, tx + 42, 556], fill=(18, 24, 36))
 
 
-if __name__ == "__main__":
-    main()
+def art_tunnel(x0, x1):
+    d.rectangle([x0, 492, x1, 556], fill=(30, 30, 30))
+    d.text((x0 + 16, 496), "Jikeng Tunnel", font=font(SANS, 22),
+           fill=(255, 255, 255))
+    d.pieslice([x0 + 150, 512, x1 - 150, 620], 180, 360, fill=(60, 60, 60))
+    d.pieslice([x0 + 190, 520, x1 - 190, 610], 180, 360, fill=(214, 120, 40))
+
+
+panel(24, 500, "GAZA", ["Israel says", "Hamas chief killed"],
+      "Six killed, eight wounded, Shifa Hospital said. "
+      "Hamas has not confirmed the death.", art_gaza)
+panel(524, 1000, "CHINA", ["Tunnel fire", "kills 26"],
+      "A truck fire trapped 58 vehicles. All 26 who died "
+      "were on the bus behind the truck.", art_tunnel)
+
+# ---- Also today: three one-line items, large type ----
+d.rectangle([24, 800, W - 24, 932], outline=INK, width=3, fill=NAVY)
+d.text((48, 810), "ALSO TODAY", font=font(SANS_B, 26), fill=GOLD)
+items = [
+    ("UKRAINE — ", "Russian strikes kill at least 12; dam targeted."),
+    ("HORMUZ — ", "US F-16 down; pilot rescued, cause under inquiry."),
+    ("MARKETS — ", "Bitcoin below $42,000; Nvidia delays its filing."),
+]
+y = 842
+for lead, rest in items:
+    d.text((48, y), lead, font=font(SANS_B, 27), fill=GOLD)
+    w = d.textlength(lead, font=font(SANS_B, 27))
+    d.text((48 + w, y), rest, font=font(SANS, 27), fill=(255, 255, 255))
+    y += 30
+check_fit("also-today", y, 932)
+
+# ---- Footer ----
+d.text((48, 950), "Reports: Reuters, AP, AFP, BBC, Al Jazeera, Dawn",
+       font=font(SANS, 22), fill=(80, 80, 80))
+d.text((976, 950), "6 Dec 2026", font=font(SANS, 22), fill=(80, 80, 80),
+       anchor="ra")
+
+img.save("entry_v2.png")
+import os
+print("saved entry_v2.png", img.size, os.path.getsize("entry_v2.png"), "bytes")
