@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""Render v2 of the news-image entry, 1024x1024, legible at ~300px.
+"""Render v3 of the news-image entry, 1024x1024, legible at ~300px.
 
-Design rules from the judge criteria (competition.yaml, in order):
-1. Names the day, big, and leads with the day's most consequential story.
-2. Breadth: Pakistan, Gaza, China, plus Ukraine / Hormuz / markets below.
-3. Reads at 300px: only 3 main stories, headlines 40-68px, body 25-30px,
-   every story has a picture, nothing in tiny columns. Every text block
-   is measured and asserted to fit inside its panel.
-4. Faithful, hype-free, hedged where unconfirmed (see research report
-   ~/workspace/research_notes/dec-6-2026-world-news-20261206-0937/report.md):
-   - Reko Diq: 8 killed (1 Australian, 2 South Africans, 5 Pakistanis).
-   - Gaza: "Israel says" + "Hamas has not confirmed".
-   - Tunnel: 26 dead, all on the bus behind the truck.
-   - F-16: cause under inquiry, NOT stated as friendly fire.
-   - Australia ban and Gambia win are NOT in v2: the ban took effect
-     10 Dec 2025, and Barrow had not been declared winner.
-Layout budget (1024 high): header 24-168, hero 180-480,
-middle 492-788, also-today 800-932, footer 944-1000.
+v3 = v2 layout and copy, unchanged, but the three flat Pillow art panels
+are replaced with real Blender Cycles renders, graded in PhotoCraft:
+  - hero:   hero_graded.png  (Blender: Reko Diq mine at dusk, Cycles CPU)
+  - gaza:   gaza_graded.png  (Blender: Gaza City skyline at night)
+  - tunnel: tunnel_graded.png (Blender: Jikeng Tunnel interior, fire glow)
+Blender scenes: blender_scene.py. PhotoCraft grade: levels + vibrance +
+brightness/contrast + unsharp mask (see build notes in the repo).
+
+Copy, dates and numbers are the verified Dec 6 facts from the research
+report (~/workspace/research_notes/dec-6-2026-world-news-20261206-0937/
+report.md) and are identical to v2. Layout budget (1024 high):
+header 24-168, hero 180-480, middle 492-788, also-today 800-932,
+footer 944-1000. Every text block is measured and asserted to fit.
 """
+import os
+
 from PIL import Image, ImageDraw, ImageFont
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 W = H = 1024
 PAPER = (247, 241, 227)
 INK = (20, 20, 20)
@@ -66,6 +66,16 @@ def check_fit(name, y_end, limit):
     assert y_end <= limit, f"{name} overflows: {y_end} > {limit}"
 
 
+def paste_art(img, path, box):
+    """Paste a Blender render into box (x0, y0, x1, y1), exact aspect fit."""
+    x0, y0, x1, y1 = box
+    art = Image.open(os.path.join(HERE, path)).convert("RGB")
+    bw, bh = x1 - x0, y1 - y0
+    assert abs(art.width / art.height - bw / bh) < 0.01, (
+        f"{path} aspect {art.width / art.height:.3f} != box {bw / bh:.3f}")
+    img.paste(art.resize((bw, bh), Image.LANCZOS), (x0, y0))
+
+
 img = Image.new("RGB", (W, H), PAPER)
 d = ImageDraw.Draw(img)
 d.rectangle([0, 0, W - 1, H - 1], outline=INK, width=4)
@@ -79,18 +89,12 @@ d.text((W // 2, 124), "SUNDAY  •  6 DECEMBER 2026", font=font(SANS_B, 38),
 
 # ---- Hero: Reko Diq mine attack (ranked #1 in research) ----
 d.rectangle([24, 180, W - 24, 480], outline=INK, width=3, fill=(255, 255, 255))
-ix0, iy0, ix1, iy1 = 584, 180, 1000, 480
-d.rectangle([ix0, iy0, ix1, iy1], fill=(232, 178, 110))
-d.rectangle([ix0, iy0 + 150, ix1, iy1], fill=(120, 84, 48))
-d.polygon([(ix0, 330), (ix0 + 140, 210), (ix0 + 260, 330)], fill=(96, 62, 34))
-d.polygon([(ix0 + 200, 330), (ix0 + 340, 240), (ix1, 330)], fill=(74, 48, 28))
-d.rectangle([ix0 + 90, 250, ix0 + 150, 330], outline=INK, width=5)
-d.line([(ix0 + 90, 330), (ix0 + 150, 250)], fill=INK, width=5)
-d.line([(ix0 + 90, 250), (ix0 + 150, 330)], fill=INK, width=5)
-d.rectangle([ix0 + 105, 225, ix0 + 135, 250], fill=INK)
-d.rectangle([ix0 + 230, 300, ix0 + 330, 330], fill=INK)
-d.text((ix0 + 12, iy1 - 42), "Reko Diq, Balochistan", font=font(SANS, 24),
-       fill=(255, 255, 255))
+paste_art(img, "hero_graded.png", (584, 180, 1000, 480))
+# caption on a dark backing so it stays readable over the render
+cap = "Reko Diq, Balochistan"
+cap_w = d.textlength(cap, font=font(SANS, 24))
+d.rectangle([584, 436, 584 + cap_w + 24, 436 + 34], fill=(30, 30, 30))
+d.text((584 + 12, 438), cap, font=font(SANS, 24), fill=(255, 255, 255))
 x = 48
 d.text((x, 192), "PAKISTAN  •  LEAD STORY", font=font(SANS_B, 26), fill=RED)
 y = text_block(d, x, 222, ["Mine attack kills 8", "in Pakistan"],
@@ -104,9 +108,12 @@ y = text_block(d, x, y, hero_lines, font(SANS, 30), leading=37)
 check_fit("hero", y, 480)
 
 # ---- Middle row: Gaza (left) and China tunnel (right) ----
-def panel(x0, x1, kicker, headline_lines, body, art):
+def panel(x0, x1, kicker, headline_lines, body, art_path, caption):
     d.rectangle([x0, 492, x1, 788], outline=INK, width=3, fill=(255, 255, 255))
-    art(x0, x1)
+    paste_art(img, art_path, (x0, 492, x1, 556))
+    cap_w = d.textlength(caption, font=font(SANS, 22))
+    d.rectangle([x0, 494, x0 + cap_w + 32, 494 + 30], fill=(30, 30, 30))
+    d.text((x0 + 16, 496), caption, font=font(SANS, 22), fill=(255, 255, 255))
     y = 492 + 68
     d.text((x0 + 16, y), kicker, font=font(SANS_B, 24), fill=RED)
     y += 32
@@ -118,28 +125,14 @@ def panel(x0, x1, kicker, headline_lines, body, art):
     check_fit(kicker, y, 788)
 
 
-def art_gaza(x0, x1):
-    d.rectangle([x0, 492, x1, 556], fill=(52, 68, 92))
-    d.text((x0 + 16, 496), "Gaza City", font=font(SANS, 22), fill=(255, 255, 255))
-    for tx, th in [(x0 + 20, 26), (x0 + 70, 34), (x0 + 130, 28), (x0 + 190, 38),
-                   (x0 + 250, 24), (x0 + 310, 32), (x0 + 370, 28)]:
-        d.rectangle([tx, 556 - th, tx + 42, 556], fill=(18, 24, 36))
-
-
-def art_tunnel(x0, x1):
-    d.rectangle([x0, 492, x1, 556], fill=(30, 30, 30))
-    d.text((x0 + 16, 496), "Jikeng Tunnel", font=font(SANS, 22),
-           fill=(255, 255, 255))
-    d.pieslice([x0 + 150, 512, x1 - 150, 620], 180, 360, fill=(60, 60, 60))
-    d.pieslice([x0 + 190, 520, x1 - 190, 610], 180, 360, fill=(214, 120, 40))
-
-
 panel(24, 500, "GAZA", ["Israel says", "Hamas chief killed"],
       "Six killed, eight wounded, Shifa Hospital said. "
-      "Hamas has not confirmed the death.", art_gaza)
+      "Hamas has not confirmed the death.",
+      "gaza_graded.png", "Gaza City")
 panel(524, 1000, "CHINA", ["Tunnel fire", "kills 26"],
       "A truck fire trapped 58 vehicles. All 26 who died "
-      "were on the bus behind the truck.", art_tunnel)
+      "were on the bus behind the truck.",
+      "tunnel_graded.png", "Jikeng Tunnel")
 
 # ---- Also today: three one-line items, large type ----
 d.rectangle([24, 800, W - 24, 932], outline=INK, width=3, fill=NAVY)
@@ -163,6 +156,6 @@ d.text((48, 950), "Reports: Reuters, AP, AFP, BBC, Al Jazeera, Dawn",
 d.text((976, 950), "6 Dec 2026", font=font(SANS, 22), fill=(80, 80, 80),
        anchor="ra")
 
-img.save("entry_v2.png")
-import os
-print("saved entry_v2.png", img.size, os.path.getsize("entry_v2.png"), "bytes")
+img.save(os.path.join(HERE, "entry_v3.png"))
+print("saved entry_v3.png", img.size, os.path.getsize(
+    os.path.join(HERE, "entry_v3.png")), "bytes")
