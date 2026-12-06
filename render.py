@@ -1,13 +1,23 @@
 #!/usr/bin/env python3
-"""Render v3 of the news-image entry, 1024x1024, legible at ~300px.
+"""Render v4 of the news-image entry, 1024x1024, legible at ~300px.
 
-v3 = v2 layout and copy, unchanged, but the three flat Pillow art panels
-are replaced with real Blender Cycles renders, graded in PhotoCraft:
-  - hero:   hero_graded.png  (Blender: Reko Diq mine at dusk, Cycles CPU)
-  - gaza:   gaza_graded.png  (Blender: Gaza City skyline at night)
-  - tunnel: tunnel_graded.png (Blender: Jikeng Tunnel interior, fire glow)
-Blender scenes: blender_scene.py. PhotoCraft grade: levels + vibrance +
-brightness/contrast + unsharp mask (see build notes in the repo).
+v4 = v2/v3 layout and copy, unchanged, but the three art panels are new
+Blender Cycles renders built through the Blender MCP (mcp-for-blender
+2.5.0, live Blender under Xvfb, socket 127.0.0.1:9876), iterated with
+viewport looks and two fix passes:
+  - hero:   hero_v4_graded.png   (Reko Diq mine at dusk: displaced dune
+            terrain, cylinder headframe, haul truck, lit windows, low sun)
+  - gaza:   gaza_v4_strip.png    (Gaza City skyline at night, lit windows;
+            centre band of gaza_v4_graded.png, 952x256 -> 952x128)
+  - tunnel: tunnel_v4_strip.png  (Jikeng Tunnel interior: bus with
+            taillights + rear window, fire glow beside it, exit light;
+            lower band of tunnel_v4_graded.png, 952x256 -> 952x128)
+Blender scenes: hero_v4.blend, gaza_v4.blend, tunnel_v4.blend (built via
+~/workspace/tools/blender-mcp/mcp_build_v4.py, mcp_fix_v4.py,
+mcp_fix_tunnel2.py). PhotoCraft grade: levels + brightness/contrast +
+vibrance adjustment layer + flatten + unsharp mask (unsharp failed on
+the hero with "not enough working memory", so the hero grade is levels
++ brightness/contrast + vibrance only).
 
 Copy, dates and numbers are the verified Dec 6 facts from the research
 report (~/workspace/research_notes/dec-6-2026-world-news-20261206-0937/
@@ -76,6 +86,12 @@ def paste_art(img, path, box):
     img.paste(art.resize((bw, bh), Image.LANCZOS), (x0, y0))
 
 
+# middle strips: centre/lower 128px bands of the 952x256 panel renders
+Image.open(os.path.join(HERE, "gaza_v4_graded.png")).crop(
+    (0, 64, 952, 192)).save(os.path.join(HERE, "gaza_v4_strip.png"))
+Image.open(os.path.join(HERE, "tunnel_v4_graded.png")).crop(
+    (0, 96, 952, 224)).save(os.path.join(HERE, "tunnel_v4_strip.png"))
+
 img = Image.new("RGB", (W, H), PAPER)
 d = ImageDraw.Draw(img)
 d.rectangle([0, 0, W - 1, H - 1], outline=INK, width=4)
@@ -89,7 +105,7 @@ d.text((W // 2, 124), "SUNDAY  •  6 DECEMBER 2026", font=font(SANS_B, 38),
 
 # ---- Hero: Reko Diq mine attack (ranked #1 in research) ----
 d.rectangle([24, 180, W - 24, 480], outline=INK, width=3, fill=(255, 255, 255))
-paste_art(img, "hero_graded.png", (584, 180, 1000, 480))
+paste_art(img, "hero_v4_graded.png", (584, 180, 1000, 480))
 # caption on a dark backing so it stays readable over the render
 cap = "Reko Diq, Balochistan"
 cap_w = d.textlength(cap, font=font(SANS, 24))
@@ -128,11 +144,11 @@ def panel(x0, x1, kicker, headline_lines, body, art_path, caption):
 panel(24, 500, "GAZA", ["Israel says", "Hamas chief killed"],
       "Six killed, eight wounded, Shifa Hospital said. "
       "Hamas has not confirmed the death.",
-      "gaza_graded.png", "Gaza City")
+      "gaza_v4_strip.png", "Gaza City")
 panel(524, 1000, "CHINA", ["Tunnel fire", "kills 26"],
       "A truck fire trapped 58 vehicles. All 26 who died "
       "were on the bus behind the truck.",
-      "tunnel_graded.png", "Jikeng Tunnel")
+      "tunnel_v4_strip.png", "Jikeng Tunnel")
 
 # ---- Also today: three one-line items, large type ----
 d.rectangle([24, 800, W - 24, 932], outline=INK, width=3, fill=NAVY)
@@ -156,6 +172,6 @@ d.text((48, 950), "Reports: Reuters, AP, AFP, BBC, Al Jazeera, Dawn",
 d.text((976, 950), "6 Dec 2026", font=font(SANS, 22), fill=(80, 80, 80),
        anchor="ra")
 
-img.save(os.path.join(HERE, "entry_v3.png"))
-print("saved entry_v3.png", img.size, os.path.getsize(
-    os.path.join(HERE, "entry_v3.png")), "bytes")
+img.save(os.path.join(HERE, "entry.png"))
+print("saved entry.png", img.size, os.path.getsize(
+    os.path.join(HERE, "entry.png")), "bytes")
